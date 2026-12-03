@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Panel – Qasmi Quran Academy</title><link rel="icon" href="logo.png"><meta name="robots" content="noindex">
+<style>
+:root{--bg:#F4FBF7;--card:#fff;--ink:#0B2A20;--mut:#4F6B5F;--line:#D5E8DE;--g:#065F46;--soft:#E3F3EA;--red:#DC2626;font-family:system-ui,'Noto Sans Devanagari',sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:16px}
+.w{max-width:900px;margin:0 auto;padding:14px}
+header{background:var(--g);color:#fff;position:sticky;top:0;z-index:5}header .w{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header b{display:flex;align-items:center;gap:8px}header img{height:32px;border-radius:8px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:var(--soft);position:sticky;top:56px;z-index:4}
+#tabs button{white-space:nowrap;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 14px;font-weight:600;color:var(--g);cursor:pointer}
+#tabs button.on{background:var(--g);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink);margin:4px 0 10px}
+label{font-size:13px;color:var(--mut);font-weight:600}
+button.b{background:var(--g);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+button.b.sm{padding:6px 10px;font-size:14px}button.b.r{background:var(--red)}button.b.o{background:#fff;color:var(--g);border:1px solid var(--g)}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border:0}.mut{color:var(--mut);font-size:14px}.av{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--soft)}
+.pa{display:flex;gap:4px}.pa button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:800;cursor:pointer}
+.pa .P.on{background:#059669;color:#fff}.pa .A.on{background:var(--red);color:#fff}.pa .L.on{background:#D97706;color:#fff}
+.due{font-weight:800}.bad{color:var(--red)}.ok{color:#059669}#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:20px;display:none;z-index:9}
+.gi{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.gi div{position:relative}.gi img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}.gi button{position:absolute;top:4px;right:4px}
+</style></head><body>
+<div id="login" class="w" style="max-width:420px;margin-top:60px"><div class="card" style="text-align:center">
+ <img src="logo.png" height="64" style="border-radius:14px"><h2 style="color:var(--g)">Qasmi Quran Academy</h2><p class="mut">Staff Login</p>
+ <input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+ <button class="b" id="go" style="width:100%">Login</button><p id="lerr" class="bad"></p><a href="index.html" class="mut">← Website</a></div></div>
+<div id="app" hidden>
+ <header><div class="w"><b><img src="logo.png" alt=""><span id="who"></span></b><span><a href="index.html" style="color:#fff;margin-right:12px">Website</a><button class="b sm o" id="out">Logout</button></span></div></header>
+ <div id="tabs"></div><div class="w" id="main"></div>
+</div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="defaults.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sb=supabase.createClient(CONFIG.url,CONFIG.key);let me=null,classes=[],tab='students';
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)};
+const chk=r=>{if(r.error){toast('Error: '+r.error.message);throw r.error}return r.data};
+const inr=n=>'₹ '+Number(n||0).toLocaleString('en-IN');
+async function upload(file){const p=Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.'+(file.name.split('.').pop()||'jpg');
+ chk(await sb.storage.from('photos').upload(p,file,{contentType:file.type}));return sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
+$('go').onclick=async()=>{$('lerr').textContent='';const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(error)return $('lerr').textContent=error.message;boot()};
+$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+async function boot(){
+ const {data:{session}}=await sb.auth.getSession();if(!session)return;
+ const {data}=await sb.from('staff').select('*').eq('user_id',session.user.id).maybeSingle();
+ if(!data){await sb.auth.signOut();return $('lerr').textContent='Ye email staff list me nahi hai. Owner se kahein.'}
+ me=data;$('login').hidden=true;$('app').hidden=false;$('who').textContent=(me.name||me.email)+' · '+me.access;
+ classes=(await sb.from('classes').select('*').order('sort')).data||[];
+ const admin=['owner','admin'].includes(me.access),fees=me.fees_access!=='none'||admin;
+ const tabs=[['students','Students'],['att','Attendance'],...(fees?[['fees','Fees']]:[]),['notices','Notices'],...(admin?[['teachers','Teachers'],['gallery','Gallery'],['site','Website'],...(me.access==='owner'?[['staff','Staff']]:[])]:[])];
+ $('tabs').innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
+ $('tabs').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};go(tab);
+}
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({students,att,fees,notices,teachers,gallery,site,staff})[t]()}
+const clsOpts=(sel)=>classes.map(c=>`<option ${c.name===sel?'selected':''}>${esc(c.name)}</option>`).join('');
+const admin=()=>['owner','admin'].includes(me.access);
+
+/* ---------- Students ---------- */
+async function students(q=''){
+ const st=chk(await sb.from('students').select('*').order('roll',{nullsFirst:false}).order('name'));
+ const list=st.filter(s=>!q||(s.name+' '+(s.roll||'')+' '+(s.phone||'')).toLowerCase().includes(q.toLowerCase()));
+ $('main').innerHTML=`${admin()?`<button class="b" onclick="stForm()">+ Naya Student</button>`:''}<input id="sq" placeholder="Search naam / roll / phone" value="${esc(q)}" style="margin-top:10px">
+ <div class="card">${list.map(s=>`<div class="li"><div style="display:flex;gap:10px;align-items:center">${s.photo_url?`<img class="av" src="${esc(s.photo_url)}">`:'<div class="av"></div>'}<div><b>${esc(s.name)}</b> ${s.status!=='active'?`<small class="bad">(${s.status})</small>`:''}<div class="mut">#${s.roll??'-'} · ${esc(s.class)} · ${esc(s.phone||'')}</div></div></div>
+ ${admin()?`<button class="b sm o" onclick='stForm(${JSON.stringify(s.id)})'>Edit</button>`:''}</div>`).join('')||'<p class="mut">Koi student nahi.</p>'}</div>`;
+ $('sq').oninput=e=>{clearTimeout(window._t);window._t=setTimeout(()=>students(e.target.value),300)};window._st=st;
+}
+async function stForm(id){
+ const s=id?window._st.find(x=>x.id===id):{status:'active'};let mon='';
+ if(id&&(me.access!=='teacher')){const a=(await sb.from('accounts').select('monthly_amount').eq('student_id',id).maybeSingle()).data;mon=a?a.monthly_amount:''}
+ $('main').innerHTML=`<div class="card"><h3>${id?'Student edit':'Naya student'}</h3>
+ <label>Naam</label><input id="f_n" value="${esc(s.name)}"><div class="r2"><div><label>Class / Level</label><select id="f_c">${clsOpts(s.class)}</select></div><div><label>Roll no.</label><input id="f_r" type="number" value="${s.roll??''}"></div></div>
+ <div class="r2"><div><label>Subject</label><select id="f_s">${['Urdu','Arabic','Urdu + Arabic'].map(x=>`<option ${x===s.subject?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Status</label><select id="f_st">${['active','left','passout'].map(x=>`<option ${x===s.status?'selected':''}>${x}</option>`).join('')}</select></div></div>
+ <label>Father / Guardian</label><input id="f_f" value="${esc(s.father_name)}"><label>Phone (parents isi se Fee dekhte hain)</label><input id="f_p" type="tel" value="${esc(s.phone)}">
+ <label>Address</label><input id="f_a" value="${esc(s.address)}">
+ ${me.access!=='teacher'?`<label>Monthly fee (₹)</label><input id="f_m" type="number" value="${mon}">`:''}
+ <label>Photo</label><input id="f_ph" type="file" accept="image/*">
+ <div class="row"><button class="b" id="sv">Save</button> <button class="b o" onclick="go('students')">Cancel</button> ${id?'<button class="b r" id="del" style="float:right">Delete</button>':''}</div></div>`;
+ $('sv').onclick=async()=>{
+  const row={name:$('f_n').value.trim(),class:$('f_c').value,roll:$('f_r').value?+$('f_r').value:null,subject:$('f_s').value,status:$('f_st').value,father_name:$('f_f').value,phone:$('f_p').value.trim(),address:$('f_a').value};
+  if(!row.name)return toast('Naam likhein');
+  const f=$('f_ph').files[0];if(f)row.photo_url=await upload(f);
+  const r=id?await sb.from('students').update(row).eq('id',id).select().single():await sb.from('students').insert(row).select().single();
+  const d=chk(r);
+  if($('f_m')&&$('f_m').value!==''){const sm=new Date();sm.setDate(1);chk(await sb.from('accounts').upsert({student_id:d.id,monthly_amount:+$('f_m').value,start_month:(s.created_at?s.created_at.slice(0,7):today().slice(0,7))+'-01'}))}
+  toast('Save ho gaya');go('students')};
+ if(id)$('del').onclick=async()=>{if(confirm('Is student ka sab record delete hoga. Pakka?')){chk(await sb.from('students').delete().eq('id',id));go('students')}};
+}
+
+/* ---------- Attendance ---------- */
+async function att(date=today(),cls=''){
+ const st=chk(await sb.from('students').select('id,name,roll,class').eq('status','active').order('roll'));
+ const rows=(cls?st.filter(s=>s.class===cls):st);
+ const ex=chk(await sb.from('student_attendance').select('student_id,status').eq('date',date));const m={};ex.forEach(x=>m[x.student_id]=x.status);
+ $('main').innerHTML=`<div class="r2"><div><label>Date</label><input type="date" id="ad" value="${date}"></div><div><label>Class</label><select id="ac"><option value="">All</option>${clsOpts(cls)}</select></div></div>
+ <div class="card">${rows.map(s=>`<div class="li"><div><b>${esc(s.name)}</b><div class="mut">#${s.roll??'-'} · ${esc(s.class)}</div></div><div class="pa" data-id="${s.id}">${['P','A','L'].map(k=>`<button class="${k} ${m[s.id]===k?'on':''}" data-k="${k}">${k}</button>`).join('')}</div></div>`).join('')||'<p class="mut">Koi student nahi.</p>'}</div>
+ <button class="b o" id="allp">Sab Present</button>`;
+ $('ad').onchange=$('ac').onchange=()=>att($('ad').value,$('ac').value);
+ const mark=async(id,k)=>{chk(await sb.from('student_attendance').upsert({student_id:id,date:$('ad').value,status:k},{onConflict:'student_id,date'}))};
+ $('main').onclick=async e=>{const b=e.target.closest('.pa button');if(!b)return;await mark(b.parentNode.dataset.id,b.dataset.k);b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+ $('allp').onclick=async()=>{chk(await sb.from('student_attendance').upsert(rows.map(s=>({student_id:s.id,date:$('ad').value,status:'P'})),{onConflict:'student_id,date'}));toast('Sab Present');att($('ad').value,$('ac').value)};
+}
+
+/* ---------- Fees ---------- */
+async function fees(){
+ try{await sb.rpc('run_accrual')}catch(e){}
+ const st=chk(await sb.from('students').select('id,name,roll,class,phone').eq('status','active').order('roll')),bal=chk(await sb.rpc('balances'));
+ const B={};bal.forEach(b=>B[b.sid]=b);const due=s=>Math.max((B[s.id]?.charged||0)-(B[s.id]?.paid||0)-(B[s.id]?.discounted||0),0);
+ const tot=st.reduce((a,s)=>a+due(s),0);window._fs=st;window._due=due;
+ $('main').innerHTML=`<div class="card"><div class="mut">Kul baki fee</div><div class="due bad" style="font-size:28px">${inr(tot)}</div></div><div class="card">${st.map(s=>`<div class="li"><div><b>${esc(s.name)}</b><div class="mut">#${s.roll??'-'} · ${esc(s.class)} · Monthly ${inr(B[s.id]?.monthly)}</div></div><div style="text-align:right"><div class="due ${due(s)>0?'bad':'ok'}">${inr(due(s))}</div><button class="b sm" onclick='fpay(${JSON.stringify(s.id)})'>Fee lein</button></div></div>`).join('')}</div>`;
+}
+async function fpay(id){
+ const s=window._fs.find(x=>x.id===id),led=chk(await sb.from('ledger').select('*').eq('student_id',id).order('created_at',{ascending:false}).limit(30)),d=window._due(s);
+ const wa=s.phone?`https://wa.me/91${s.phone.replace(/\D/g,'').slice(-10)}?text=${encodeURIComponent(`Assalamu alaikum. ${s.name} ki ${inr(d)} fees baki hai. - Qasmi Quran Academy`)}`:'';
+ $('main').innerHTML=`<div class="card"><h3>${esc(s.name)}</h3><div class="due ${d>0?'bad':'ok'}">Baki: ${inr(d)}</div>
+ ${me.fees_access==='view'&&!admin()?'':`<div class="r2"><div><label>Amount ₹</label><input id="pa" type="number"></div><div><label>Date</label><input id="pd" type="date" value="${today()}"></div></div><label>Note</label><input id="pn"><div class="row"><button class="b" id="pp">Fee jama</button> <button class="b o" id="pdisc">Discount</button> <button class="b o" id="pch">Extra charge</button></div>`}
+ ${wa&&d>0?`<p><a href="${wa}" target="_blank">📲 WhatsApp reminder bhejein</a></p>`:''}<button class="b o" onclick="go('fees')">← Wapas</button></div>
+ <div class="card"><b>History</b>${led.map(l=>`<div class="li"><div>${l.kind==='payment'?'💰 Jama':l.kind==='discount'?'🏷 Discount':'📘 Charge'} · ${inr(l.amount)}<div class="mut">${l.paid_on||l.month||''} ${esc(l.note||'')}</div></div>${l.auto||me.fees_access==='view'&&!admin()?'':`<button class="b sm r" data-d="${l.id}">✕</button>`}</div>`).join('')||'<p class="mut">Khali</p>'}</div>`;
+ const add=k=>async()=>{const a=+$('pa').value;if(!(a>0))return toast('Amount daalein');chk(await sb.from('ledger').insert({student_id:id,kind:k,amount:a,paid_on:$('pd').value,note:$('pn').value,month:k==='charge'?today().slice(0,7)+'-01':null}));toast('Ho gaya');await fees();fpay(id)};
+ if($('pp')){$('pp').onclick=add('payment');$('pdisc').onclick=add('discount');$('pch').onclick=add('charge')}
+ $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Ye entry hataein?')){chk(await sb.from('ledger').delete().eq('id',b.dataset.d));await fees();fpay(id)}};
+}
+
+/* ---------- Notices ---------- */
+async function notices(){
+ const n=chk(await sb.from('notices').select('*').order('date',{ascending:false}).limit(30));
+ $('main').innerHTML=`<div class="card"><label>Title</label><input id="nt"><label>Detail</label><textarea id="nb" rows="3"></textarea><button class="b" id="na">Notice lagayein</button></div><div class="card">${n.map(x=>`<div class="li"><div><b>${esc(x.title)}</b><div class="mut">${x.date} ${esc(x.body||'')}</div></div><button class="b sm r" data-d="${x.id}">✕</button></div>`).join('')||'<p class="mut">Koi notice nahi.</p>'}</div>`;
+ $('na').onclick=async()=>{if(!$('nt').value.trim())return;chk(await sb.from('notices').insert({title:$('nt').value.trim(),body:$('nb').value}));notices()};
+ $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Hataein?')){chk(await sb.from('notices').delete().eq('id',b.dataset.d));notices()}};
+}
+
+/* ---------- Teachers ---------- */
+async function teachers(){
+ const t=chk(await sb.from('teachers').select('*').order('created_at'));
+ $('main').innerHTML=`<div class="card"><label>Naam</label><input id="tn"><div class="r2"><div><label>Subject</label><input id="ts" placeholder="Urdu / Arabic"></div><div><label>Qualification</label><input id="tq"></div></div><label>Phone (private)</label><input id="tp"><label>Photo</label><input id="tf" type="file" accept="image/*"><button class="b" id="ta">Add teacher</button></div>
+ <div class="card">${t.map(x=>`<div class="li"><div style="display:flex;gap:10px;align-items:center">${x.photo_url?`<img class="av" src="${esc(x.photo_url)}">`:'<div class="av"></div>'}<div><b>${esc(x.name)}</b><div class="mut">${esc(x.subject||'')} · ${esc(x.qualification||'')}</div></div></div><button class="b sm r" data-d="${x.id}">✕</button></div>`).join('')||'<p class="mut">Koi teacher nahi.</p>'}</div>`;
+ $('ta').onclick=async()=>{if(!$('tn').value.trim())return;const f=$('tf').files[0];chk(await sb.from('teachers').insert({name:$('tn').value.trim(),subject:$('ts').value,qualification:$('tq').value,phone:$('tp').value,photo_url:f?await upload(f):null}));teachers()};
+ $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Hataein?')){chk(await sb.from('teachers').delete().eq('id',b.dataset.d));teachers()}};
+}
+
+/* ---------- Gallery ---------- */
+async function gallery(){
+ const g=chk(await sb.from('gallery').select('*').order('created_at',{ascending:false}));
+ $('main').innerHTML=`<div class="card"><label>Photos chunein (kai ek saath)</label><input id="gf" type="file" accept="image/*" multiple><button class="b" id="ga">Upload</button></div><div class="gi">${g.map(x=>`<div><img src="${esc(x.url)}"><button class="b sm r" data-d="${x.id}">✕</button></div>`).join('')}</div>`;
+ $('ga').onclick=async()=>{const fs=[...$('gf').files];if(!fs.length)return;toast('Upload ho raha hai…');for(const f of fs)chk(await sb.from('gallery').insert({url:await upload(f)}));gallery()};
+ $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Hataein?')){chk(await sb.from('gallery').delete().eq('id',b.dataset.d));gallery()}};
+}
+
+/* ---------- Website text + classes ---------- */
+async function site(){
+ const rows=chk(await sb.from('site_settings').select('*')),S={};rows.forEach(r=>S[r.key]=r.value);
+ const fld=(k,l,t)=>{const val=S[k]??DEF[k]??'';const id='s_'+k;return `<label>${l}</label>${t==='area'?`<textarea id="${id}" rows="3" ${/_ur$/.test(k)?'dir="rtl"':''}>${esc(val)}</textarea>`:`<input id="${id}" value="${esc(val)}" ${/_ur$/.test(k)?'dir="rtl"':''}>`}`};
+ const keys=[...COMMON.map(f=>f[0]),...LANGS.flatMap(l=>PER_LANG.map(f=>f[0]+'_'+l[0]))];
+ $('main').innerHTML=`<div class="card"><h3>Classes / Levels</h3>${classes.map(c=>`<div class="li"><span>${esc(c.name)}</span><button class="b sm r" data-c="${c.id}">✕</button></div>`).join('')}<div class="r2"><input id="cn" placeholder="Naya class/level"><button class="b" id="ca">Add</button></div></div>
+ <div class="card"><h3>Contact</h3>${COMMON.map(f=>fld(f[0],f[1],f[2])).join('')}</div>
+ ${LANGS.map(l=>`<details class="card"><summary><b>${l[1]} text</b></summary>${PER_LANG.map(f=>fld(f[0]+'_'+l[0],f[1],f[2])).join('')}</details>`).join('')}
+ <button class="b" id="ss" style="width:100%">Sab Save karein</button>`;
+ $('ss').onclick=async()=>{chk(await sb.from('site_settings').upsert(keys.map(k=>({key:k,value:$('s_'+k).value,updated_at:new Date().toISOString()}))));toast('Website update ho gayi')};
+ $('ca').onclick=async()=>{const n=$('cn').value.trim();if(!n)return;chk(await sb.from('classes').insert({name:n,sort:classes.length+1}));classes=chk(await sb.from('classes').select('*').order('sort'));site()};
+ $('main').onclick=async e=>{const b=e.target.closest('[data-c]');if(b&&confirm('Class hataein?')){chk(await sb.from('classes').delete().eq('id',b.dataset.c));classes=chk(await sb.from('classes').select('*').order('sort'));site()}};
+}
+
+/* ---------- Staff (owner only) ---------- */
+async function staff(){
+ const s=chk(await sb.from('staff').select('*').order('created_at'));
+ $('main').innerHTML=`<div class="card"><p class="mut">Naya teacher/admin: pehle Supabase > Authentication > Users > Add user se uska email+password banayein, phir yahan wahi email daalein.</p>
+ <label>Email</label><input id="se" type="email"><label>Naam</label><input id="sn"><div class="r2"><div><label>Access</label><select id="sa"><option>teacher</option><option>admin</option></select></div><div><label>Fees access</label><select id="sf"><option>none</option><option>view</option><option>edit</option></select></div></div><button class="b" id="sadd">Add staff</button></div>
+ <div class="card">${s.map(x=>`<div class="li"><div><b>${esc(x.name||x.email)}</b><div class="mut">${esc(x.email)} · ${x.access} · fees: ${x.fees_access}</div></div>${x.access==='owner'?'':`<button class="b sm r" data-d="${x.user_id}">✕</button>`}</div>`).join('')}</div>`;
+ $('sadd').onclick=async()=>{const em=$('se').value.trim().toLowerCase();const {data,error}=await sb.rpc('add_staff',{em,nm:$('sn').value,acc:$('sa').value,fa:$('sf').value});if(error||data!=='ok')return toast(error?error.message:data);staff()};
+ $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Staff hataein? (Login Supabase me alag se hatana hoga)')){chk(await sb.from('staff').delete().eq('user_id',b.dataset.d));staff()}};
+}
+boot();
+</script></body></html>
