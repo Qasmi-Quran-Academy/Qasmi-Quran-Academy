@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Student Progress</title><link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700;800&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4FBF7;--card:#fff;--ink:#0B2A20;--mut:#4F6B5F;--line:#D5E8DE;--g:#065F46}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 'Plus Jakarta Sans','Noto Sans Devanagari',sans-serif}
+html[lang=ur] body{font-family:'Noto Nastaliq Urdu',sans-serif;line-height:2.1}
+header{background:var(--g);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}header b{display:flex;gap:8px;align-items:center}header img{height:32px;border-radius:8px}
+select{border-radius:8px;border:0;padding:6px;font:inherit}.w{max-width:620px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.mut{color:var(--mut);font-size:14px}
+.av{width:72px;height:72px;border-radius:50%;object-fit:cover;background:#E3F3EA}.top{display:flex;gap:14px;align-items:center}
+.chip{display:inline-block;border-radius:16px;padding:4px 12px;margin:3px;border:1px solid var(--line)}.done{background:#059669;color:#fff}.doing{background:#FCD34D}
+.st{color:#D97706}h3{margin:0 0 8px;color:var(--g)}
+</style></head><body>
+<header><b><img src="logo.png" alt=""><span id="nm">Qasmi Quran Academy</span></b><select id="lang"><option value="hi">हिन्दी</option><option value="en">English</option><option value="hg">Hinglish</option><option value="ur">اردو</option></select></header>
+<div class="w" id="out"><p class="mut">…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const T={hi:{sk:"सीखे हुए हुनर",done:"सीख लिया",doing:"सीख रहा है",rm:"टीचर की रिपोर्ट",ex:"परीक्षा",att:"इस महीने हाज़िरी",p:"उपस्थित",a:"अनुपस्थित",l:"छुट्टी",bad:"यह लिंक सही नहीं है।",good:"अच्छा",weak:"कमज़ोरी",plan:"आगे"},
+en:{sk:"Skills",done:"Learned",doing:"Learning",rm:"Teacher remarks",ex:"Exams",att:"Attendance this month",p:"Present",a:"Absent",l:"Leave",bad:"This link is not valid.",good:"Good",weak:"Weak",plan:"Next"},
+hg:{sk:"Skills",done:"Seekh liya",doing:"Seekh raha hai",rm:"Teacher ki report",ex:"Exams",att:"Is mahine hazri",p:"Present",a:"Absent",l:"Leave",bad:"Ye link sahi nahi hai.",good:"Achha",weak:"Kamzori",plan:"Aage"},
+ur:{sk:"مہارتیں",done:"سیکھ لیا",doing:"سیکھ رہا ہے",rm:"استاد کی رپورٹ",ex:"امتحان",att:"اس ماہ حاضری",p:"حاضر",a:"غیر حاضر",l:"رخصت",bad:"یہ لنک درست نہیں ہے۔",good:"اچھا",weak:"کمزوری",plan:"آگے"}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sb=supabase.createClient(CONFIG.url,CONFIG.key);let L=localStorage.getItem('lang')||'hi',D=null;
+const tok=new URLSearchParams(location.search).get('t');
+function paint(){
+ document.documentElement.lang=L==='hg'?'en':L;document.documentElement.dir=L==='ur'?'rtl':'ltr';$('lang').value=L;const t=T[L];
+ if(!D)return document.getElementById('out').innerHTML=`<div class="card">${t.bad}</div>`;
+ const a=D.att||{p:0,a:0,l:0},st=n=>'★'.repeat(n||0)+'☆'.repeat(5-(n||0));
+ document.getElementById('out').innerHTML=`<div class="card top">${D.photo?`<img class="av" src="${esc(D.photo)}">`:'<div class="av"></div>'}<div><h3 style="margin:0">${esc(D.name)}</h3><div class="mut">${esc(D.class)} · #${D.roll??''} · ${esc(D.subject||'')}</div></div></div>
+ <div class="card"><h3>${t.att}</h3>${t.p}: <b>${a.p}</b> · ${t.a}: <b>${a.a}</b> · ${t.l}: <b>${a.l}</b></div>
+ ${D.skills.length?`<div class="card"><h3>${t.sk}</h3>${D.skills.map(s=>`<span class="chip ${s.status}">${s.status==='done'?'✓ ':''}${esc(s.skill)}</span>`).join('')}<div class="mut" style="margin-top:6px">✓ ${t.done} · ${t.doing}</div></div>`:''}
+ ${D.exams.length?`<div class="card"><h3>${t.ex}</h3>${D.exams.map(e=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(e.title||e.subject)} <small class="mut">${esc(e.d||'')}</small></span><b>${e.marks} / ${e.total}</b></div>`).join('')}</div>`:''}
+ ${D.remarks.length?`<div class="card"><h3>${t.rm}</h3>${D.remarks.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="st">${st(r.rating)}</span> <small class="mut">${esc(r.date)} ${esc(r.subject||'')}</small>${r.good?`<div>👍 ${t.good}: ${esc(r.good)}</div>`:''}${r.weak?`<div>⚠ ${t.weak}: ${esc(r.weak)}</div>`:''}${r.plan?`<div>➡ ${t.plan}: ${esc(r.plan)}</div>`:''}</div>`).join('')}</div>`:''}`;
+}
+const $=id=>document.getElementById(id);$('lang').onchange=e=>{L=e.target.value;localStorage.setItem('lang',L);paint()};
+(async()=>{try{const {data}=await sb.rpc('public_profile',{t:tok});D=data}catch(e){}paint()})();
+</script></body></html>

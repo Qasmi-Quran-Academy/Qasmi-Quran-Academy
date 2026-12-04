@@ -43,65 +43,8 @@ async function upload(file){const p=Date.now()+'-'+Math.random().toString(36).sl
  chk(await sb.storage.from('photos').upload(p,file,{contentType:file.type}));return sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
 $('go').onclick=async()=>{$('lerr').textContent='';const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(error)return $('lerr').textContent=error.message;boot()};
 $('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
-async function boot(){
- const {data:{session}}=await sb.auth.getSession();if(!session)return;
- const {data}=await sb.from('staff').select('*').eq('user_id',session.user.id).maybeSingle();
- if(!data){await sb.auth.signOut();return $('lerr').textContent='Ye email staff list me nahi hai. Owner se kahein.'}
- me=data;$('login').hidden=true;$('app').hidden=false;$('who').textContent=(me.name||me.email)+' · '+me.access;
- classes=(await sb.from('classes').select('*').order('sort')).data||[];
- const admin=['owner','admin'].includes(me.access),fees=me.fees_access!=='none'||admin;
- const tabs=[['students','Students'],['att','Attendance'],...(fees?[['fees','Fees']]:[]),['notices','Notices'],...(admin?[['teachers','Teachers'],['gallery','Gallery'],['site','Website'],...(me.access==='owner'?[['staff','Staff']]:[])]:[])];
- $('tabs').innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
- $('tabs').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};go(tab);
-}
-function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({students,att,fees,notices,teachers,gallery,site,staff})[t]()}
 const clsOpts=(sel)=>classes.map(c=>`<option ${c.name===sel?'selected':''}>${esc(c.name)}</option>`).join('');
 const admin=()=>['owner','admin'].includes(me.access);
-
-/* ---------- Students ---------- */
-async function students(q=''){
- const st=chk(await sb.from('students').select('*').order('roll',{nullsFirst:false}).order('name'));
- const list=st.filter(s=>!q||(s.name+' '+(s.roll||'')+' '+(s.phone||'')).toLowerCase().includes(q.toLowerCase()));
- $('main').innerHTML=`${admin()?`<button class="b" onclick="stForm()">+ Naya Student</button>`:''}<input id="sq" placeholder="Search naam / roll / phone" value="${esc(q)}" style="margin-top:10px">
- <div class="card">${list.map(s=>`<div class="li"><div style="display:flex;gap:10px;align-items:center">${s.photo_url?`<img class="av" src="${esc(s.photo_url)}">`:'<div class="av"></div>'}<div><b>${esc(s.name)}</b> ${s.status!=='active'?`<small class="bad">(${s.status})</small>`:''}<div class="mut">#${s.roll??'-'} · ${esc(s.class)} · ${esc(s.phone||'')}</div></div></div>
- ${admin()?`<button class="b sm o" onclick='stForm(${JSON.stringify(s.id)})'>Edit</button>`:''}</div>`).join('')||'<p class="mut">Koi student nahi.</p>'}</div>`;
- $('sq').oninput=e=>{clearTimeout(window._t);window._t=setTimeout(()=>students(e.target.value),300)};window._st=st;
-}
-async function stForm(id){
- const s=id?window._st.find(x=>x.id===id):{status:'active'};let mon='';
- if(id&&(me.access!=='teacher')){const a=(await sb.from('accounts').select('monthly_amount').eq('student_id',id).maybeSingle()).data;mon=a?a.monthly_amount:''}
- $('main').innerHTML=`<div class="card"><h3>${id?'Student edit':'Naya student'}</h3>
- <label>Naam</label><input id="f_n" value="${esc(s.name)}"><div class="r2"><div><label>Class / Level</label><select id="f_c">${clsOpts(s.class)}</select></div><div><label>Roll no.</label><input id="f_r" type="number" value="${s.roll??''}"></div></div>
- <div class="r2"><div><label>Subject</label><select id="f_s">${['Urdu','Arabic','Urdu + Arabic'].map(x=>`<option ${x===s.subject?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Status</label><select id="f_st">${['active','left','passout'].map(x=>`<option ${x===s.status?'selected':''}>${x}</option>`).join('')}</select></div></div>
- <label>Father / Guardian</label><input id="f_f" value="${esc(s.father_name)}"><label>Phone (parents isi se Fee dekhte hain)</label><input id="f_p" type="tel" value="${esc(s.phone)}">
- <label>Address</label><input id="f_a" value="${esc(s.address)}">
- ${me.access!=='teacher'?`<label>Monthly fee (₹)</label><input id="f_m" type="number" value="${mon}">`:''}
- <label>Photo</label><input id="f_ph" type="file" accept="image/*">
- <div class="row"><button class="b" id="sv">Save</button> <button class="b o" onclick="go('students')">Cancel</button> ${id?'<button class="b r" id="del" style="float:right">Delete</button>':''}</div></div>`;
- $('sv').onclick=async()=>{
-  const row={name:$('f_n').value.trim(),class:$('f_c').value,roll:$('f_r').value?+$('f_r').value:null,subject:$('f_s').value,status:$('f_st').value,father_name:$('f_f').value,phone:$('f_p').value.trim(),address:$('f_a').value};
-  if(!row.name)return toast('Naam likhein');
-  const f=$('f_ph').files[0];if(f)row.photo_url=await upload(f);
-  const r=id?await sb.from('students').update(row).eq('id',id).select().single():await sb.from('students').insert(row).select().single();
-  const d=chk(r);
-  if($('f_m')&&$('f_m').value!==''){const sm=new Date();sm.setDate(1);chk(await sb.from('accounts').upsert({student_id:d.id,monthly_amount:+$('f_m').value,start_month:(s.created_at?s.created_at.slice(0,7):today().slice(0,7))+'-01'}))}
-  toast('Save ho gaya');go('students')};
- if(id)$('del').onclick=async()=>{if(confirm('Is student ka sab record delete hoga. Pakka?')){chk(await sb.from('students').delete().eq('id',id));go('students')}};
-}
-
-/* ---------- Attendance ---------- */
-async function att(date=today(),cls=''){
- const st=chk(await sb.from('students').select('id,name,roll,class').eq('status','active').order('roll'));
- const rows=(cls?st.filter(s=>s.class===cls):st);
- const ex=chk(await sb.from('student_attendance').select('student_id,status').eq('date',date));const m={};ex.forEach(x=>m[x.student_id]=x.status);
- $('main').innerHTML=`<div class="r2"><div><label>Date</label><input type="date" id="ad" value="${date}"></div><div><label>Class</label><select id="ac"><option value="">All</option>${clsOpts(cls)}</select></div></div>
- <div class="card">${rows.map(s=>`<div class="li"><div><b>${esc(s.name)}</b><div class="mut">#${s.roll??'-'} · ${esc(s.class)}</div></div><div class="pa" data-id="${s.id}">${['P','A','L'].map(k=>`<button class="${k} ${m[s.id]===k?'on':''}" data-k="${k}">${k}</button>`).join('')}</div></div>`).join('')||'<p class="mut">Koi student nahi.</p>'}</div>
- <button class="b o" id="allp">Sab Present</button>`;
- $('ad').onchange=$('ac').onchange=()=>att($('ad').value,$('ac').value);
- const mark=async(id,k)=>{chk(await sb.from('student_attendance').upsert({student_id:id,date:$('ad').value,status:k},{onConflict:'student_id,date'}))};
- $('main').onclick=async e=>{const b=e.target.closest('.pa button');if(!b)return;await mark(b.parentNode.dataset.id,b.dataset.k);b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
- $('allp').onclick=async()=>{chk(await sb.from('student_attendance').upsert(rows.map(s=>({student_id:s.id,date:$('ad').value,status:'P'})),{onConflict:'student_id,date'}));toast('Sab Present');att($('ad').value,$('ac').value)};
-}
 
 /* ---------- Fees ---------- */
 async function fees(){
@@ -129,15 +72,6 @@ async function notices(){
  $('main').innerHTML=`<div class="card"><label>Title</label><input id="nt"><label>Detail</label><textarea id="nb" rows="3"></textarea><button class="b" id="na">Notice lagayein</button></div><div class="card">${n.map(x=>`<div class="li"><div><b>${esc(x.title)}</b><div class="mut">${x.date} ${esc(x.body||'')}</div></div><button class="b sm r" data-d="${x.id}">✕</button></div>`).join('')||'<p class="mut">Koi notice nahi.</p>'}</div>`;
  $('na').onclick=async()=>{if(!$('nt').value.trim())return;chk(await sb.from('notices').insert({title:$('nt').value.trim(),body:$('nb').value}));notices()};
  $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Hataein?')){chk(await sb.from('notices').delete().eq('id',b.dataset.d));notices()}};
-}
-
-/* ---------- Teachers ---------- */
-async function teachers(){
- const t=chk(await sb.from('teachers').select('*').order('created_at'));
- $('main').innerHTML=`<div class="card"><label>Naam</label><input id="tn"><div class="r2"><div><label>Subject</label><input id="ts" placeholder="Urdu / Arabic"></div><div><label>Qualification</label><input id="tq"></div></div><label>Phone (private)</label><input id="tp"><label>Photo</label><input id="tf" type="file" accept="image/*"><button class="b" id="ta">Add teacher</button></div>
- <div class="card">${t.map(x=>`<div class="li"><div style="display:flex;gap:10px;align-items:center">${x.photo_url?`<img class="av" src="${esc(x.photo_url)}">`:'<div class="av"></div>'}<div><b>${esc(x.name)}</b><div class="mut">${esc(x.subject||'')} · ${esc(x.qualification||'')}</div></div></div><button class="b sm r" data-d="${x.id}">✕</button></div>`).join('')||'<p class="mut">Koi teacher nahi.</p>'}</div>`;
- $('ta').onclick=async()=>{if(!$('tn').value.trim())return;const f=$('tf').files[0];chk(await sb.from('teachers').insert({name:$('tn').value.trim(),subject:$('ts').value,qualification:$('tq').value,phone:$('tp').value,photo_url:f?await upload(f):null}));teachers()};
- $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Hataein?')){chk(await sb.from('teachers').delete().eq('id',b.dataset.d));teachers()}};
 }
 
 /* ---------- Gallery ---------- */
@@ -171,5 +105,5 @@ async function staff(){
  $('sadd').onclick=async()=>{const em=$('se').value.trim().toLowerCase();const {data,error}=await sb.rpc('add_staff',{em,nm:$('sn').value,acc:$('sa').value,fa:$('sf').value});if(error||data!=='ok')return toast(error?error.message:data);staff()};
  $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Staff hataein? (Login Supabase me alag se hatana hoga)')){chk(await sb.from('staff').delete().eq('user_id',b.dataset.d));staff()}};
 }
-boot();
-</script></body></html>
+</script>
+<script src="admin-more.js"></script></body></html>
