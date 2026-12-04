@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Online Test – Qasmi Quran Academy</title><link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700;800&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4FBF7;--card:#fff;--ink:#0B2A20;--mut:#4F6B5F;--line:#D5E8DE;--g:#065F46}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.7 'Plus Jakarta Sans','Noto Sans Devanagari',sans-serif}
+html[lang=ur] body{font-family:'Noto Nastaliq Urdu',sans-serif;line-height:2.1}
+header{background:var(--g);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}header b{display:flex;gap:8px;align-items:center}header img{height:32px;border-radius:8px}
+select{border-radius:8px;border:0;padding:6px;font:inherit}.w{max-width:620px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}.mut{color:var(--mut);font-size:14px}
+input[type=text],input[type=number],input[type=tel]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;margin:6px 0 12px}
+.btn{background:var(--g);color:#fff;border:0;border-radius:12px;padding:12px 22px;font:inherit;font-weight:700;cursor:pointer}.btn.o{background:#fff;color:var(--g);border:2px solid var(--g)}
+.opt{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer}.opt:has(input:checked){background:#E3F3EA;border-color:var(--g)}
+.opt input{margin-inline-end:8px}#timer{background:#fff;color:var(--g);padding:4px 12px;border-radius:12px;font-weight:800}.bad{color:#DC2626}.big{font-size:44px;font-weight:800;color:var(--g)}
+</style></head><body>
+<header><b><img src="logo.png" alt=""><span>Online Test</span></b><span><span id="timer" hidden></span> <select id="lang"><option value="hi">हिन्दी</option><option value="en">English</option><option value="hg">Hinglish</option><option value="ur">اردو</option></select></span></header>
+<div class="w" id="out"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="config.js"></script>
+<script>
+const T={hi:{t:"ऑनलाइन टेस्ट",roll:"रोल नंबर",ph:"फोन नंबर",go:"आगे बढ़ें",hi:"नमस्ते",none:"अभी कोई टेस्ट खुला नहीं है।",start:"शुरू करें",done:"पूरा हो चुका",min:"मिनट",q:"सवाल",sub:"जमा करें",sure:"जमा करें? बाद में बदल नहीं सकेंगे।",score:"आपके नंबर",ok:"सही जवाब",back:"वापस",bad:"रोल नंबर और 10 अंकों का फोन नंबर डालें।",nomatch:"रोल नंबर या फोन नंबर मेल नहीं खाया।",locked:"बहुत ग़लत कोशिशें। 15 मिनट बाद फिर करें।",closed:"यह टेस्ट बंद है।",err:"कुछ गड़बड़ हुई, फिर कोशिश करें।",tup:"समय पूरा हुआ, जवाब जमा हो रहे हैं…"},
+en:{t:"Online Test",roll:"Roll number",ph:"Phone number",go:"Continue",hi:"Hello",none:"No test is open right now.",start:"Start",done:"Completed",min:"min",q:"questions",sub:"Submit",sure:"Submit? You cannot change answers later.",score:"Your score",ok:"Correct",back:"Back",bad:"Enter roll number and a 10-digit phone number.",nomatch:"Roll number and phone number did not match.",locked:"Too many wrong tries. Try again in 15 minutes.",closed:"This test is closed.",err:"Something went wrong, please try again.",tup:"Time is up, submitting your answers…"},
+hg:{t:"Online Test",roll:"Roll number",ph:"Phone number",go:"Aage badhein",hi:"Namaste",none:"Abhi koi test khula nahi hai.",start:"Shuru karein",done:"Poora ho chuka",min:"minute",q:"sawal",sub:"Jama karein",sure:"Jama karein? Baad me badal nahi sakenge.",score:"Aapke number",ok:"Sahi jawab",back:"Wapas",bad:"Roll number aur 10 digit ka phone number daalein.",nomatch:"Roll number ya phone number match nahi hua.",locked:"Bahut galat koshish. 15 minute baad phir karein.",closed:"Ye test band hai.",err:"Kuch gadbad hui, phir koshish karein.",tup:"Time khatam, jawab jama ho rahe hain…"},
+ur:{t:"آن لائن ٹیسٹ",roll:"رول نمبر",ph:"فون نمبر",go:"آگے بڑھیں",hi:"السلام علیکم",none:"ابھی کوئی ٹیسٹ کھلا نہیں ہے۔",start:"شروع کریں",done:"مکمل ہو چکا",min:"منٹ",q:"سوال",sub:"جمع کریں",sure:"جمع کریں؟ بعد میں جواب بدل نہیں سکیں گے۔",score:"آپ کے نمبر",ok:"صحیح جواب",back:"واپس",bad:"رول نمبر اور 10 ہندسوں کا فون نمبر لکھیں۔",nomatch:"رول نمبر یا فون نمبر میل نہیں کھایا۔",locked:"بہت غلط کوششیں۔ 15 منٹ بعد دوبارہ کریں۔",closed:"یہ ٹیسٹ بند ہے۔",err:"کچھ خرابی ہوئی، دوبارہ کوشش کریں۔",tup:"وقت ختم، جوابات جمع ہو رہے ہیں…"}};
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sb=CONFIG.url.includes('YOUR-')?null:supabase.createClient(CONFIG.url,CONFIG.key);
+let L=localStorage.getItem('lang')||'hi',R=null,P=null,view='login',list=null,cur=null,tick=null,msg='';
+const t=()=>T[L];
+function apply(){document.documentElement.lang=L==='hg'?'en':L;document.documentElement.dir=L==='ur'?'rtl':'ltr';$('lang').value=L}
+function show(){apply();const o=$('out'),x=t();
+ if(view==='login')o.innerHTML=`<div class="card"><h3 style="margin-top:0;color:var(--g)">${x.t}</h3><label>${x.roll}</label><input id="r" type="number" inputmode="numeric" value="${R??''}"><label>${x.ph}</label><input id="p" type="tel" inputmode="numeric" value="${esc(P||'')}"><button class="btn" id="go">${x.go}</button><p class="bad">${msg}</p><a href="index.html" class="mut">← Website</a></div>`,
+  $('go').onclick=login;
+ else if(view==='list')o.innerHTML=`<div class="card"><b>${x.hi}, ${esc(list.name)}</b><div class="mut">${esc(list.class)}</div></div>${list.exams.map(e=>`<div class="card"><b>${esc(e.title||e.subject)}</b><div class="mut">${e.subject} · ${e.n} ${x.q} · ${e.minutes} ${x.min} · ${e.total}</div>${e.done?`<p class="mut">✓ ${x.done}</p>`:`<button class="btn" data-e="${e.id}">${x.start}</button>`}</div>`).join('')||`<div class="card mut">${x.none}</div>`}<p class="bad">${msg}</p><button class="btn o" id="bk">${x.back}</button>`,
+  $('bk').onclick=()=>{view='login';msg='';show()},o.onclick=e=>{const b=e.target.closest('[data-e]');if(b)start(b.dataset.e)};
+ else if(view==='exam')o.innerHTML=`${cur.qs.map((q,i)=>`<div class="card"><b>${i+1}. ${esc(q.q)}</b>${q.o.map((op,k)=>`<label class="opt"><input type="radio" name="q${i}" value="${k}">${esc(op)}</label>`).join('')}</div>`).join('')}<button class="btn" id="sb">${x.sub}</button>`,
+  $('sb').onclick=()=>{if(confirm(x.sure))submit()},o.onclick=null;
+ else if(view==='result')o.innerHTML=`<div class="card" style="text-align:center"><div class="mut">${x.score}</div><div class="big">${+cur.score} / ${cur.total}</div><div class="mut">${x.ok}: ${cur.correct} / ${cur.n}</div></div><button class="btn" id="bk">${x.back}</button>`,
+  $('bk').onclick=()=>{view='login';show()};
+}
+async function login(){R=$('r').value;P=$('p').value;msg='';if(!sb){msg='config.js';return show()}
+ const {data,error}=await sb.rpc('open_exams',{r:+R,ph:P});if(error)msg=t().err;else if(data.error)msg=t()[data.error]||t().err;else{list=data;view='list'}show()}
+async function start(id){msg='';const {data,error}=await sb.rpc('get_exam',{r:+R,ph:P,eid:id});
+ if(error||data.error){msg=error?t().err:(t()[data.error]||(data.error==='done'?t().done:t().err));return show()}
+ cur={...data,id};view='exam';show();$('timer').hidden=false;let left=data.left;
+ const draw=()=>{$('timer').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')};draw();
+ tick=setInterval(()=>{left--;draw();if(left<=0){clearInterval(tick);alert(t().tup);submit()}},1000)}
+async function submit(){clearInterval(tick);$('timer').hidden=true;
+ const ans=cur.qs.map((_,i)=>{const c=document.querySelector(`input[name=q${i}]:checked`);return c?+c.value:-1});
+ const {data,error}=await sb.rpc('submit_exam',{r:+R,ph:P,eid:cur.id,ans});
+ if(error||data.error){msg=error?t().err:(t()[data.error]||t().err);view='login';return show()}
+ cur=data;view='result';show()}
+$('lang').onchange=e=>{L=e.target.value;localStorage.setItem('lang',L);show()};
+show();
+</script></body></html>

@@ -60,10 +60,10 @@ async function fpay(id){
  $('main').innerHTML=`<div class="card"><h3>${esc(s.name)}</h3><div class="due ${d>0?'bad':'ok'}">Baki: ${inr(d)}</div>
  ${me.fees_access==='view'&&!admin()?'':`<div class="r2"><div><label>Amount ₹</label><input id="pa" type="number"></div><div><label>Date</label><input id="pd" type="date" value="${today()}"></div></div><label>Note</label><input id="pn"><div class="row"><button class="b" id="pp">Fee jama</button> <button class="b o" id="pdisc">Discount</button> <button class="b o" id="pch">Extra charge</button></div>`}
  ${wa&&d>0?`<p><a href="${wa}" target="_blank">📲 WhatsApp reminder bhejein</a></p>`:''}<button class="b o" onclick="go('fees')">← Wapas</button></div>
- <div class="card"><b>History</b>${led.map(l=>`<div class="li"><div>${l.kind==='payment'?'💰 Jama':l.kind==='discount'?'🏷 Discount':'📘 Charge'} · ${inr(l.amount)}<div class="mut">${l.paid_on||l.month||''} ${esc(l.note||'')}</div></div>${l.auto||me.fees_access==='view'&&!admin()?'':`<button class="b sm r" data-d="${l.id}">✕</button>`}</div>`).join('')||'<p class="mut">Khali</p>'}</div>`;
+ <div class="card"><b>History</b>${led.map(l=>`<div class="li"><div>${l.kind==='payment'?'💰 Jama':l.kind==='discount'?'🏷 Discount':'📘 Charge'} · ${inr(l.amount)}<div class="mut">${l.paid_on||l.month||''} ${esc(l.note||'')}</div>${l.kind==='payment'&&!(me.fees_access==='view'&&!admin())?`<label class="mut"><input type="checkbox" data-n="${l.id}" ${l.noted?'checked':''} style="width:auto;margin:0"> Register me likha</label>`:''}</div>${l.auto||me.fees_access==='view'&&!admin()?'':`<button class="b sm r" data-d="${l.id}">✕</button>`}</div>`).join('')||'<p class="mut">Khali</p>'}</div>`;
  const add=k=>async()=>{const a=+$('pa').value;if(!(a>0))return toast('Amount daalein');chk(await sb.from('ledger').insert({student_id:id,kind:k,amount:a,paid_on:$('pd').value,note:$('pn').value,month:k==='charge'?today().slice(0,7)+'-01':null}));toast('Ho gaya');await fees();fpay(id)};
  if($('pp')){$('pp').onclick=add('payment');$('pdisc').onclick=add('discount');$('pch').onclick=add('charge')}
- $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Ye entry hataein?')){chk(await sb.from('ledger').delete().eq('id',b.dataset.d));await fees();fpay(id)}};
+ $('main').onclick=async e=>{const n=e.target.closest('[data-n]');if(n){chk(await sb.from('ledger').update({noted:n.checked,noted_at:n.checked?new Date().toISOString():null}).eq('id',n.dataset.n));return}const b=e.target.closest('[data-d]');if(b&&confirm('Ye entry hataein?')){chk(await sb.from('ledger').delete().eq('id',b.dataset.d));await fees();fpay(id)}};
 }
 
 /* ---------- Notices ---------- */
@@ -106,4 +106,5 @@ async function staff(){
  $('main').onclick=async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Staff hataein? (Login Supabase me alag se hatana hoga)')){chk(await sb.from('staff').delete().eq('user_id',b.dataset.d));staff()}};
 }
 </script>
-<script src="admin-more.js"></script></body></html>
+<script src="admin-more.js"></script>
+<script src="admin-extra.js"></script></body></html>

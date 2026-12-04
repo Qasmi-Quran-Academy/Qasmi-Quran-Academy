@@ -9,11 +9,11 @@ async function boot(){
  const {data}=await sb.from('staff').select('*').eq('user_id',session.user.id).maybeSingle();
  if(!data){await sb.auth.signOut();return $('lerr').textContent='Ye email staff list me nahi hai. Owner se kahein.'}
  me=data;$('login').hidden=true;$('app').hidden=false;$('who').textContent=(me.name||me.email)+' · '+me.access;await loadRef();
- const A=admin(),tabs=[['home','Home'],['students','Students'],['att','Attendance'],...(hasFees()?[['fees','Fees']]:[]),['exams','Exams'],['notices','Notices'],...(A?[['teachers','Teachers'],['tatt','Teacher Att.'],['setup','Setup'],['gallery','Gallery'],['site','Website'],...(me.access==='owner'?[['staff','Staff']]:[])]:[])];
+ const A=admin(),tabs=[['home','Home'],['students','Students'],['att','Attendance'],...(hasFees()?[['fees','Fees'],['rem','Reminders']]:[]),['exams','Exams'],['notices','Notices'],...(A?[['teachers','Teachers'],['tatt','Teacher Att.'],['setup','Setup'],['gallery','Gallery'],['site','Website'],...(me.access==='owner'?[['staff','Staff']]:[])]:[])];
  $('tabs').innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
  $('tabs').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};go('home');
 }
-function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('main').onclick=null;({home,students,att,fees,exams,notices,teachers,tatt,setup,gallery,site,staff})[t]()}
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('main').onclick=null;({home,students,att,fees,rem,exams,notices,teachers,tatt,setup,gallery,site,staff})[t]()}
 const opts=(arr,sel,val='name',lab='name')=>arr.map(x=>`<option value="${esc(x[val])}" ${x[val]===sel?'selected':''}>${esc(x[lab])}</option>`).join('');
 const tm=t=>t?t.slice(0,5):'';
 const star=n=>'★'.repeat(n||0)+'☆'.repeat(5-(n||0));
@@ -76,11 +76,11 @@ async function stView(id){
  <div class="card"><b>Progress note</b><div class="r2"><div><label>Subject</label><select id="t_s">${subj.map(x=>`<option>${x}</option>`).join('')}</select></div><div><label>Rating</label><select id="t_r">${[5,4,3,2,1].map(n=>`<option value="${n}">${star(n)}</option>`).join('')}</select></div></div>
  <label>Achha kya raha</label><input id="t_g"><label>Kamzori</label><input id="t_w"><label>Agla plan</label><input id="t_p"><button class="b" id="t_a">Note save</button>
  ${tr.map(x=>`<div class="li"><div><span style="color:#D97706">${star(x.rating)}</span> <small class="mut">${x.date} ${esc(x.subject||'')}</small><div>${x.good?'👍 '+esc(x.good):''} ${x.weak?'⚠ '+esc(x.weak):''}</div><div class="mut">${x.plan?'➡ '+esc(x.plan):''}</div></div><button class="b sm r" data-td="${x.id}">✕</button></div>`).join('')}</div>
- <div class="card"><b>Extra phone numbers</b> <small class="mut">(inse bhi parents fee dekh sakte hain)</small>${co.map(c=>`<div class="li"><span>${esc(c.label||'')} ${esc(c.phone)}</span>${admin()?`<button class="b sm r" data-cd="${c.id}">✕</button>`:''}</div>`).join('')}${admin()?`<div class="r2"><input id="c_l" placeholder="Kiska (Mama, Chacha)"><input id="c_p" type="tel" placeholder="Phone"></div><button class="b sm" id="c_a">Add</button>`:''}</div>`;
+ <div class="card"><b>Extra phone numbers</b> <small class="mut">(inse bhi parents fee dekh sakte hain)</small>${co.map(c=>`<div class="li"><span>${c.reminder?'🔔 ':''}${esc(c.label||'')} ${esc(c.phone)}</span>${admin()?`<button class="b sm r" data-cd="${c.id}">✕</button>`:''}</div>`).join('')}${admin()?`<div class="r2"><input id="c_l" placeholder="Kiska (Mama, Chacha)"><input id="c_p" type="tel" placeholder="Phone"></div><label><input type="checkbox" id="c_r" style="width:auto"> WhatsApp fee reminder bhi bhejein</label><br><button class="b sm" id="c_a">Add</button>`:''}</div>`;
  const again=()=>stView(id);$('bk').onclick=()=>go('students');
  if($('mk'))$('mk').onclick=async()=>{const t=crypto.randomUUID().replace(/-/g,'');chk(await sb.from('students').update({share_token:t}).eq('id',id));window._st=chk(await sb.from('students').select('*').order('roll'));again()};
  $('t_a').onclick=async()=>{chk(await sb.from('student_tracker').insert({student_id:id,subject:$('t_s').value,rating:+$('t_r').value,good:$('t_g').value,weak:$('t_w').value,plan:$('t_p').value}));toast('Note save');again()};
- if($('c_a'))$('c_a').onclick=async()=>{if(!$('c_p').value.trim())return;chk(await sb.from('student_contacts').insert({student_id:id,label:$('c_l').value,phone:$('c_p').value.trim()}));again()};
+ if($('c_a'))$('c_a').onclick=async()=>{if(!$('c_p').value.trim())return;chk(await sb.from('student_contacts').insert({student_id:id,label:$('c_l').value,phone:$('c_p').value.trim(),reminder:$('c_r').checked}));again()};
  $('main').onclick=async e=>{
   const k=e.target.closest('[data-k]'),td=e.target.closest('[data-td]'),cd=e.target.closest('[data-cd]');
   if(k){const n=k.dataset.k,cur=SK[n],nx=!cur?'doing':cur==='doing'?'done':null;chk(nx?await sb.from('student_skills').upsert({student_id:id,skill:n,status:nx,updated_at:new Date().toISOString()}):await sb.from('student_skills').delete().eq('student_id',id).eq('skill',n));again()}
@@ -154,4 +154,3 @@ async function setup(){
  $('main').onclick=async e=>{const b=e.target.closest('[data-b]'),h=e.target.closest('[data-h]'),f=e.target.closest('[data-f]');if(!(b||h||f)||!confirm('Hataein?'))return;
   chk(b?await sb.from('batches').delete().eq('id',b.dataset.b):h?await sb.from('holidays').delete().eq('day',h.dataset.h):await sb.from('families').delete().eq('id',f.dataset.f));setup()};
 }
-boot();
