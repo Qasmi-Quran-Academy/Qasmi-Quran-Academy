@@ -6,14 +6,14 @@ async function loadRef(){classes=await q1('classes',t=>t.select('*').order('sort
 const hasFees=()=>me.fees_access!=='none'||admin();
 async function boot(){
  const {data:{session}}=await sb.auth.getSession();if(!session)return;
- const {data}=await sb.from('staff').select('*').eq('user_id',session.user.id).maybeSingle();
- if(!data){await sb.auth.signOut();return $('lerr').textContent='Ye email staff list me nahi hai. Owner se kahein.'}
+ const {data,error}=await sb.from('staff').select('*').eq('user_id',session.user.id).maybeSingle();
+ if(!data){await sb.auth.signOut();return $('lerr').textContent=error?('Database error: '+error.message+' — pehle setup.sql run karein'):'Login sahi hai, par aap Owner list me nahi hain. Supabase SQL Editor me Owner wali SQL chalayein.'}
  me=data;$('login').hidden=true;$('app').hidden=false;$('who').textContent=(me.name||me.email)+' · '+me.access;await loadRef();
- const A=admin(),tabs=[['home','Home'],['students','Students'],['att','Attendance'],...(hasFees()?[['fees','Fees'],['rem','Reminders']]:[]),['exams','Exams'],['notices','Notices'],...(A?[['teachers','Teachers'],['tatt','Teacher Att.'],['setup','Setup'],['gallery','Gallery'],['site','Website'],...(me.access==='owner'?[['staff','Staff']]:[])]:[])];
+ const A=admin(),tabs=[['home','Home'],['students','Students'],['att','Attendance'],...(hasFees()?[['fees','Fees'],['rem','Reminders']]:[]),['exams','Exams'],['notices','Notices'],...(A?[['teachers','Teachers'],['tatt','Teacher Att.'],['setup','Setup'],['gallery','Gallery'],['site','Website']]:[])];
  $('tabs').innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
  $('tabs').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};go('home');
 }
-function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('main').onclick=null;({home,students,att,fees,rem,exams,notices,teachers,tatt,setup,gallery,site,staff})[t]()}
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('main').onclick=null;({home,students,att,fees,rem,exams,notices,teachers,tatt,setup,gallery,site})[t]()}
 const opts=(arr,sel,val='name',lab='name')=>arr.map(x=>`<option value="${esc(x[val])}" ${x[val]===sel?'selected':''}>${esc(x[lab])}</option>`).join('');
 const tm=t=>t?t.slice(0,5):'';
 const star=n=>'★'.repeat(n||0)+'☆'.repeat(5-(n||0));
